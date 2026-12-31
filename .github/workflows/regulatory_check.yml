@@ -1,0 +1,39 @@
+name: FDA Regulatory Guidance Impact Check
+
+on:
+  push:
+    paths:
+      - 'docs/**'
+  workflow_dispatch:
+
+jobs:
+  analyze-guidance:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run PDF & Citation Guardrail Evals
+        run: python eval.py
+
+      - name: Run FDA Regulatory & CMC Gap Analyzer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python agent.py
+
+      - name: Commit generated gap analysis brief
+        run: |
+          git config user.name "Regulatory-Analyzer-Bot"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add reports/
+          git diff --quiet && git diff --staged --quiet || (git commit -m "docs: update FDA CMC regulatory gap analysis" && git push)
